@@ -104,6 +104,13 @@ What the map shows (explain it when presenting):
 
 Pair the PNG with the JSON: name the top connectors, the top **bridges** (high betweenness - the people holding clusters together; losing one splits the community), the strongest pairs, and 2-3 weak-tie bridges worth strengthening. If a big node also appears in the report's at-risk list, say it explicitly - "this is what the map loses if X stays quiet."
 
+**Reading the map - information vs behavior (the science, in two rules):**
+
+1. **Information is a simple contagion** - one exposure is enough (Granovetter 1973). It travels FAST through weak ties and bridges. Want the community to *know* something? Route it through the connectors and bridges on the map.
+2. **Behavior is a complex contagion** - joining a challenge, adopting a tool, paying, showing up requires *social reinforcement from multiple contacts* (Centola & Macy 2007; Centola's online health-community experiment showed clustered networks beat random ones for behavior adoption). A signal crossing a long weak tie "arrives alone." Want the community to *do* something? Seed CLUSTERS: get 2-3 members of the SAME colored cluster on board first, so everyone in that cluster sees multiple neighbors doing it. Never seed scattered individuals across the map - each arrives alone and dies alone.
+
+When writing the action plan, apply this: announcements name bridges; activation campaigns (challenges, launches, paid offers) name clusters and the 2-3 members inside one cluster to recruit first. Strengthening a second tie between two clusters ("wide bridge") beats adding a third strong tie inside a cluster that is already dense.
+
 ### Step 5 - Offer the dashboard (optional flourish)
 
 After delivering the report, offer: "Want this as a visual dashboard?" If yes, build a single self-contained HTML file from metrics.json - snapshot cards on top, a daily-volume bar chart, hour/day heatmap, member table, questions list. Inline CSS/JS only, no external libraries, works offline when double-clicked.
