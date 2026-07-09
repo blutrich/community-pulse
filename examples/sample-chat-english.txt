@@ -1,0 +1,74 @@
+[25/05/2026, 09:00:11] Sarah Kim: welcome everyone to the builders group!
+[25/05/2026, 18:01:00] Tom Baker: try regenerating the API key, worked for me
+[25/05/2026, 18:09:00] Priya N: weekly build thread - what's everyone working on?
+[25/05/2026, 18:15:00] Zoe Adams: next Tuesday 5pm UTC
+[25/05/2026, 18:23:00] Tom Baker: congrats! 🎉
+[27/05/2026, 18:02:00] Tom Baker: when is the next community call?
+[27/05/2026, 18:04:00] Mike Ross: image omitted
+[27/05/2026, 18:07:00] Sarah Kim: docs link: check the help center
+[27/05/2026, 18:16:00] Chris Wu: congrats! 🎉
+[27/05/2026, 18:22:00] Tom Baker: next Tuesday 5pm UTC
+[29/05/2026, 15:34:00] Tom Baker: how do you handle auth in your builds?
+[29/05/2026, 15:38:00] Priya N: when is the next community call?
+[29/05/2026, 15:43:00] Mike Ross: weekly build thread - what's everyone working on?
+[29/05/2026, 15:51:00] Sarah Kim: shipped my first app today!!
+[29/05/2026, 15:52:00] Mike Ross: nice work!
+[29/05/2026, 15:53:00] Zoe Adams: next Tuesday 5pm UTC
+[01/06/2026, 10:03:00] Tom Baker: that's awesome
+[01/06/2026, 10:12:00] Mike Ross: how do you handle auth in your builds?
+[01/06/2026, 10:17:00] Lena Fischer: try regenerating the API key, worked for me
+[03/06/2026, 15:12:00] Priya N: anyone tried the new export feature?
+[03/06/2026, 15:18:00] Raj Patel: stuck on a webhook issue, any ideas?
+[03/06/2026, 15:21:00] Dave Ortiz: congrats! 🎉
+[03/06/2026, 15:23:00] Raj Patel: weekly build thread - what's everyone working on?
+[03/06/2026, 15:26:00] Chris Wu: shipped my first app today!!
+[03/06/2026, 15:28:00] Lena Fischer: when is the next community call?
+[05/06/2026, 18:07:00] Dave Ortiz: shipped my first app today!!
+[05/06/2026, 18:15:00] Zoe Adams: that's awesome
+[08/06/2026, 18:07:00] Mike Ross: image omitted
+[08/06/2026, 18:13:00] Dave Ortiz: nice work!
+[10/06/2026, 18:49:00] Lena Fischer: image omitted
+[10/06/2026, 18:56:00] Mike Ross: weekly build thread - what's everyone working on?
+[10/06/2026, 19:05:00] Tom Baker: shipped my first app today!!
+[10/06/2026, 19:11:00] Lena Fischer: next Tuesday 5pm UTC
+[10/06/2026, 19:12:00] Tom Baker: try regenerating the API key, worked for me
+[12/06/2026, 15:15:00] Priya N: stuck on a webhook issue, any ideas?
+[12/06/2026, 15:24:00] Raj Patel: image omitted
+[12/06/2026, 15:26:00] Dave Ortiz: stuck on a webhook issue, any ideas?
+[15/06/2026, 18:14:00] Lena Fischer: next Tuesday 5pm UTC
+[15/06/2026, 18:19:00] Chris Wu: weekly build thread - what's everyone working on?
+[15/06/2026, 18:25:00] Raj Patel: try regenerating the API key, worked for me
+[17/06/2026, 10:07:00] Sarah Kim: try regenerating the API key, worked for me
+[17/06/2026, 10:15:00] Amy Chen: congrats! 🎉
+[17/06/2026, 10:17:00] Dave Ortiz: nice work!
+[17/06/2026, 10:22:00] Zoe Adams: docs link: check the help center
+[17/06/2026, 10:29:00] Raj Patel: anyone tried the new export feature?
+[17/06/2026, 10:30:00] Mike Ross: nice work!
+[19/06/2026, 10:20:00] Zoe Adams: anyone tried the new export feature?
+[19/06/2026, 10:23:00] Mike Ross: try regenerating the API key, worked for me
+[19/06/2026, 10:26:00] Sarah Kim: how do you handle auth in your builds?
+[22/06/2026, 10:10:00] Lena Fischer: stuck on a webhook issue, any ideas?
+[22/06/2026, 10:16:00] Sarah Kim: stuck on a webhook issue, any ideas?
+[22/06/2026, 10:21:00] Dave Ortiz: weekly build thread - what's everyone working on?
+[24/06/2026, 18:47:00] Tom Baker: try regenerating the API key, worked for me
+[24/06/2026, 18:54:00] Tom Baker: anyone tried the new export feature?
+[24/06/2026, 19:03:00] Mike Ross: when is the next community call?
+[24/06/2026, 19:06:00] Mike Ross: when is the next community call?
+[26/06/2026, 10:05:00] Sarah Kim: that's awesome
+[26/06/2026, 10:10:00] Priya N: shipped my first app today!!
+[26/06/2026, 10:11:00] Mike Ross: that's awesome
+[26/06/2026, 10:16:00] Zoe Adams: nice work!
+[26/06/2026, 10:18:00] Chris Wu: that's awesome
+[29/06/2026, 18:28:00] Priya N: try regenerating the API key, worked for me
+[29/06/2026, 18:31:00] Amy Chen: docs link: check the help center
+[01/07/2026, 18:11:00] Tom Baker: is there a student discount?
+[01/07/2026, 18:16:00] Priya N: shipped my first app today!!
+[03/07/2026, 10:15:00] Chris Wu: is there a student discount?
+[03/07/2026, 10:16:00] Zoe Adams: docs link: check the help center
+[03/07/2026, 10:24:00] Lena Fischer: that's awesome
+[03/07/2026, 10:30:00] Amy Chen: when is the next community call?
+[06/07/2026, 10:01:00] Sarah Kim: next Tuesday 5pm UTC
+[06/07/2026, 10:02:00] Zoe Adams: nice work!
+[06/07/2026, 10:07:00] Zoe Adams: stuck on a webhook issue, any ideas?
+[06/07/2026, 18:30:00] Priya N: is there a student discount?
+[06/07/2026, 18:45:00] Sarah Kim: yes! 50% with a .edu email
