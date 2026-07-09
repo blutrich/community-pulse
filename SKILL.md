@@ -83,7 +83,28 @@ Rules for the report:
 - Actions name real people from the data. "Engage your members" is not an action; "Send Dana a voice note - she asked twice about X and nobody answered" is.
 - Keep it one page. A report nobody reads has zero impact on impact.
 
-### Step 4 - Offer the dashboard (optional flourish)
+### Step 4 - Offer the tie map (the visual that lands)
+
+After delivering the report, offer: "Want a visual map of your community's strong and weak ties?" This is usually the most memorable artifact - people SEE their community's structure for the first time.
+
+```bash
+python3 scripts/network_map.py CHAT.txt --out-png community-map.png --out-json network.json [--anonymize] [--top 40] [--title "My Community"]
+```
+
+Requires `networkx` + `matplotlib` (the skill's only optional dependencies). If missing:
+```bash
+python3 -m venv .venv && .venv/bin/pip install networkx matplotlib
+# then run with .venv/bin/python
+```
+
+What the map shows (explain it when presenting):
+- **Solid edges = strong ties** - repeated back-and-forth pairs, the community's backbone
+- **Dashed edges = weak ties** - rare interactions. Granovetter's insight: these bridges between clusters are where NEW information enters a community. A community with only strong ties is an echo chamber.
+- **Node size** = interaction volume; **color** = conversation cluster (who tends to talk with whom)
+
+Pair the PNG with the JSON: name the top connectors, the top **bridges** (high betweenness - the people holding clusters together; losing one splits the community), the strongest pairs, and 2-3 weak-tie bridges worth strengthening. If a big node also appears in the report's at-risk list, say it explicitly - "this is what the map loses if X stays quiet."
+
+### Step 5 - Offer the dashboard (optional flourish)
 
 After delivering the report, offer: "Want this as a visual dashboard?" If yes, build a single self-contained HTML file from metrics.json - snapshot cards on top, a daily-volume bar chart, hour/day heatmap, member table, questions list. Inline CSS/JS only, no external libraries, works offline when double-clicked.
 

@@ -62,6 +62,23 @@ Two optional details make the report stronger:
 
 Everything runs locally on your machine. Sharing the report publicly? Add the word **anonymize** to your request (or run the parser with `--anonymize`) and every member name becomes `Member-NN`.
 
+## 🕸 The Tie Map — see your community's structure
+
+Beyond the report, the skill can draw your community's **strong and weak ties**:
+
+![Sample community tie map](examples/sample-tie-map.png)
+
+- **Solid edges = strong ties** — the repeated pairs that form your community's backbone
+- **Dashed edges = weak ties** — rare interactions. Granovetter's classic insight: these bridges between clusters are *where new information enters*. A community with only strong ties is an echo chamber.
+- **Node size** = interaction volume · **color** = conversation cluster
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install networkx matplotlib
+.venv/bin/python scripts/network_map.py _chat.txt --out-png my-map.png --anonymize
+```
+
+The JSON output names your top **connectors** (volume), your **bridges** (the people holding clusters together — betweenness centrality), your strongest pairs, and the weak ties worth strengthening.
+
 ## Try it now
 
 No group handy? Two synthetic sample chats are included:
