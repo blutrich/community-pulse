@@ -40,6 +40,13 @@ Notes captured while building the first full interactive dashboard from a real e
    the metrics, never a literal. If a label states a count, grep the template for that digit before
    shipping.**
 
+   A subtler variant surfaced only on a 216-member export: the "N regulars silent 14+ days" label
+   was fed `len(at_risk_members)`, but the parser caps that list at the top 10 for display, so the
+   label read "10" for every large group (and happened to read "10" on SHEVET too, hiding it). A
+   display cap is not a total. The parser now also returns `at_risk_total`, and the label uses that.
+   **Rule: never derive a headline count from a list that was truncated for display — expose the
+   real total separately.**
+
 7. **A generator authored in one language quietly ignores the report's language rule.**
    The whole UI - tab names, KPI labels, table headers, the narrative sentences, even the heatmap
    day names in the JS - was hardcoded Hebrew + `dir="rtl"`. An English chat produced English data

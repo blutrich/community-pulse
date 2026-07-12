@@ -329,6 +329,7 @@ def build_metrics(messages, system_events, total_members=None, anonymize=False):
         },
         "members": members_out,
         "at_risk_members": at_risk[:10],
+        "at_risk_total": len(at_risk),
         "system_events": {"joins": len(joins), "leaves": len(leaves)},
         "questions": questions[-80:],
         "top_conversations": conv_samples,

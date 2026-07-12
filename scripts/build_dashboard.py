@@ -246,7 +246,9 @@ def grade(h, lang="he"):
     return "C", V["C"]
 
 
-def bl_block(meta, h, members, atrisk, lang="he"):
+def bl_block(meta, h, members, atrisk, lang="he", atrisk_total=None):
+    if atrisk_total is None:
+        atrisk_total = len(atrisk)
     top = max(members.items(), key=lambda kv: kv[1]["messages"])
     mom = h["momentum_pct_14d_vs_prior"]
     icon = "✅" if mom >= 0 else "🔻"
@@ -257,13 +259,13 @@ def bl_block(meta, h, members, atrisk, lang="he"):
     if lang == "he":
         s.append(f'<div class="bl"><span class="ic">{icon}</span><div><b>מומנטום:</b> {sign}{mom}% בשבועיים האחרונים ({r} מול {p} הודעות).</div></div>')
         s.append(f'<div class="bl"><span class="ic">⚠️</span><div><b>ריכוזיות:</b> {short(top[0])} לבד/ה = {top[1]["share_pct"]}% מההודעות. 10% מהחברים מייצרים {conc}% מהתוכן.</div></div>')
-        if atrisk:
-            s.append(f'<div class="bl"><span class="ic">👥</span><div><b>{len(atrisk)} חברים בסיכון</b> — חברים קבועים ששקטו 14+ ימים. ראו לשונית "אנשים".</div></div>')
+        if atrisk_total:
+            s.append(f'<div class="bl"><span class="ic">👥</span><div><b>{atrisk_total} חברים בסיכון</b> — חברים קבועים ששקטו 14+ ימים. ראו לשונית "אנשים".</div></div>')
     else:
         s.append(f'<div class="bl"><span class="ic">{icon}</span><div><b>Momentum:</b> {sign}{mom}% in the last two weeks ({r} vs {p} messages).</div></div>')
         s.append(f'<div class="bl"><span class="ic">⚠️</span><div><b>Concentration:</b> {short(top[0])} alone = {top[1]["share_pct"]}% of messages. 10% of members produce {conc}% of the content.</div></div>')
-        if atrisk:
-            s.append(f'<div class="bl"><span class="ic">👥</span><div><b>{len(atrisk)} members at risk</b> — regulars who went quiet 14+ days. See the People tab.</div></div>')
+        if atrisk_total:
+            s.append(f'<div class="bl"><span class="ic">👥</span><div><b>{atrisk_total} members at risk</b> — regulars who went quiet 14+ days. See the People tab.</div></div>')
     return "\n      ".join(s)
 
 
@@ -511,6 +513,7 @@ def main():
     meta, h = metrics["meta"], metrics["health"]
     members = metrics["members"]
     atrisk = metrics["at_risk_members"]
+    atrisk_total = metrics.get("at_risk_total", len(atrisk))  # true count; `atrisk` list is capped at 10
     questions = metrics["questions"]
     convs = metrics["top_conversations"]
     lang = detect_lang(messages) if args.lang == "auto" else args.lang
@@ -587,12 +590,12 @@ def main():
 
     html = base64.b64decode(TEMPLATE_B64).decode("utf-8")
     # localize the static chrome + fill the frozen counts before injecting generated blocks
-    html = localize_template(html, lang, meta["active_senders"], len(atrisk), n_unanswered, h["questions_total"])
+    html = localize_template(html, lang, meta["active_senders"], atrisk_total, n_unanswered, h["questions_total"])
     repl = {
         "__TITLE__": esc(title), "__SUBTITLE__": esc(subtitle),
         "__KPIS__": kpis_block(meta, h, g, verdict, lang),
         "__DAILY_SVG__": daily_svg, "__DOW_SVG__": dowsvg, "__HOUR_SVG__": hour_svg,
-        "__BOTTOMLINE__": bl_block(meta, h, members, atrisk, lang),
+        "__BOTTOMLINE__": bl_block(meta, h, members, atrisk, lang, atrisk_total),
         "__TRENDS_NOTES__": trends_notes(dow, hours, lang),
         "__CHAMPIONS__": champions_block(members, lang),
         "__ATRISK__": atrisk_block(atrisk, members, lang),
