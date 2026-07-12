@@ -30,6 +30,26 @@ Notes captured while building the first full interactive dashboard from a real e
    mute, detail panel) is wired in one guarded IIFE that no-ops if the SVG is absent. The static
    picture is always correct first; interactivity is additive.
 
+6. **A template frozen from one real export smuggles that export's numbers into every run.**
+   The first template was lifted from the hand-built SHEVET site, so five chrome labels ("Members
+   (74)", "all 74 members", "10 regulars silent 14+ days", "16 of 100 unanswered") were baked in
+   as literals. The data underneath was correct per-export, but those five labels stayed at
+   SHEVET's numbers for any other group - a 30-member community still read "74". The data being
+   right hides the bug, because everything *looks* computed.
+   **Rule: every number that appears in the static chrome must be a `__PLACEHOLDER__` filled from
+   the metrics, never a literal. If a label states a count, grep the template for that digit before
+   shipping.**
+
+7. **A generator authored in one language quietly ignores the report's language rule.**
+   The whole UI - tab names, KPI labels, table headers, the narrative sentences, even the heatmap
+   day names in the JS - was hardcoded Hebrew + `dir="rtl"`. An English chat produced English data
+   wrapped in a right-to-left Hebrew frame, contradicting Step 3 ("report in the language of the
+   chat"). The fix: detect the chat's language (Hebrew-vs-Latin character ratio), keep Hebrew as
+   the authored default (so the Hebrew output stays byte-identical), and translate the chrome +
+   narrative + JS strings for English via a single localization pass, with a `--lang` override.
+   **Rule: if the report is localized, the dashboard has to be too - the chrome is content, not
+   decoration.**
+
 ## What the generator keeps deterministic vs. derived
 
 - **Deterministic (straight from the parser/network):** every KPI, all four charts, the heatmap,

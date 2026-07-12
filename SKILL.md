@@ -116,7 +116,7 @@ When writing the action plan, apply this: announcements name bridges; activation
 After the report, offer: "Want this as an interactive website?" One command turns the export into a single self-contained HTML dashboard - no external libraries, works offline when double-clicked:
 
 ```bash
-python3 scripts/build_dashboard.py CHAT.txt --out dashboard.html [--title "My Community"] [--total-members N] [--anonymize]
+python3 scripts/build_dashboard.py CHAT.txt --out dashboard.html [--title "My Community"] [--total-members N] [--anonymize] [--lang auto|he|en]
 ```
 
 What it generates (all inline SVG, computed deterministically from the export):
@@ -135,6 +135,8 @@ python3 -m venv .venv && .venv/bin/pip install networkx matplotlib
 ```
 
 The narrative blocks (bottom line, champions, at-risk, actions) are auto-derived from the deterministic metrics, so the dashboard stands alone straight out of the script. To sharpen them with the qualitative clustering from Step 2, hand-edit the generated HTML - the numbers, charts, and tie map are already final and never need touching.
+
+**Language:** the dashboard matches the language of the chat, same as the report (Step 3). By default it auto-detects Hebrew vs. English from the messages and renders the whole UI accordingly - Hebrew chats get an RTL Hebrew dashboard, English chats get an LTR English one. Force it with `--lang he` or `--lang en` for mixed-language groups where the auto-detect guesses wrong. Every count in the chrome (member totals, at-risk count, unanswered/total questions) is computed from the export, so the labels are always true to the group in front of you.
 
 **Why it renders everywhere (design constraint, keep it):** zero external `<script src>` and zero `<canvas>`. Every chart and the entire tie map are inline `<svg>`. Nothing depends on a CDN loading or a canvas measuring its container at the right moment, so the file renders identically in any browser, email preview, or embedded webview - online or offline. If you extend the dashboard, hold this line: no CDNs, no canvas.
 

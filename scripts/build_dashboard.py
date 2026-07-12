@@ -24,10 +24,40 @@ except Exception:
 
 BLUE, DARK, GRIDC, MUTE = "#2f6df6", "#1e50c8", "#eef0f3", "#6b7280"
 PALETTE = ["#2f6df6", "#0f9d6a", "#e0a106", "#7c3aed", "#0b7a52", "#d64545", "#e0679a", "#5b6b7f"]
-CLNAME = {"#2f6df6": "אשכול הליבה", "#0f9d6a": "אשכול מקצועי", "#e0a106": "אשכול משני",
-          "#7c3aed": "אשכול משני", "#9aa3b2": "מבודדים"}
-HEB_DOW = {"Sunday": "ראשון", "Monday": "שני", "Tuesday": "שלישי", "Wednesday": "רביעי",
-           "Thursday": "חמישי", "Friday": "שישי", "Saturday": "שבת"}
+# cluster names shown in the tie-map panel (n.cl) — kept per-language
+CL_PANEL = {
+    "he": {"#2f6df6": "אשכול הליבה", "#0f9d6a": "אשכול מקצועי", "#e0a106": "אשכול משני",
+           "#7c3aed": "אשכול משני", "#9aa3b2": "מבודדים"},
+    "en": {"#2f6df6": "Core cluster", "#0f9d6a": "Professional cluster", "#e0a106": "Secondary cluster",
+           "#7c3aed": "Secondary cluster", "#9aa3b2": "Isolated"},
+}
+# cluster names shown in the tie-map legend
+CL_LEGEND = {
+    "he": {"#2f6df6": "אשכול הליבה", "#0f9d6a": "אשכול מקצועי", "#e0a106": "אשכול ג׳", "#7c3aed": "אשכול ד׳",
+           "_fb": "אשכול", "_small": "אשכולות קטנים", "_risk": "בסיכון"},
+    "en": {"#2f6df6": "Core cluster", "#0f9d6a": "Professional cluster", "#e0a106": "Cluster C", "#7c3aed": "Cluster D",
+           "_fb": "Cluster", "_small": "Small clusters", "_risk": "At risk"},
+}
+DOW_NAMES = {
+    "he": {"Sunday": "ראשון", "Monday": "שני", "Tuesday": "שלישי", "Wednesday": "רביעי",
+           "Thursday": "חמישי", "Friday": "שישי", "Saturday": "שבת"},
+    "en": {"Sunday": "Sun", "Monday": "Mon", "Tuesday": "Tue", "Wednesday": "Wed",
+           "Thursday": "Thu", "Friday": "Fri", "Saturday": "Sat"},
+}
+
+
+def detect_lang(messages):
+    """Pick the chat's language so the dashboard chrome matches the report (Step 3 rule).
+    Hebrew if Hebrew letters are at least as common as Latin ones in message bodies."""
+    he = lat = 0
+    for m in messages:
+        for ch in m.get("text", ""):
+            o = ord(ch)
+            if 0x0590 <= o <= 0x05FF:
+                he += 1
+            elif 65 <= o <= 90 or 97 <= o <= 122:
+                lat += 1
+    return "he" if he >= lat else "en"
 
 
 def esc(s):
@@ -164,7 +194,8 @@ def net_svg(net):
     return "\n".join(s)
 
 
-def net_data(net, members):
+def net_data(net, members, lang="he"):
+    clname = CL_PANEL[lang]
     idname = {n["i"]: n for n in net["nodes"]}
     G, idx = net["G"], net["idx"]
     adj = defaultdict(list)
@@ -177,133 +208,291 @@ def net_data(net, members):
         nodes.append({"i": n["i"], "id": n["id"], "short": n["short"], "c": n["c"], "risk": n["risk"],
                       "m": n["m"], "pct": m.get("share_pct", 0), "starts": m.get("conversations_started", 0),
                       "replies": m.get("replies_received", 0), "q": m.get("questions", 0),
-                      "cl": CLNAME.get(n["c"], "—"), "deg": len(adj[n["i"]])})
+                      "cl": clname.get(n["c"], "—"), "deg": len(adj[n["i"]])})
     adjout = {i: sorted(lst, key=lambda z: -z[1]) for i, lst in adj.items()}
     return {"nodes": nodes, "adj": adjout}
 
 
-def net_legend(net):
+def net_legend(net, lang="he"):
+    lab = CL_LEGEND[lang]
     byc = defaultdict(int)
     for n in net["nodes"]:
         byc[n["c"]] += 1
     top = sorted([c for c in byc if c != "#9aa3b2"], key=lambda c: -byc[c])[:4]
-    labels = {"#2f6df6": "אשכול הליבה", "#0f9d6a": "אשכול מקצועי", "#e0a106": "אשכול ג׳", "#7c3aed": "אשכול ד׳"}
     out = ['<div class="legend">']
     for c in top:
-        out.append(f'<span class="lg" data-c="{c}"><i class="dot" style="background:{c}"></i> {labels.get(c,"אשכול")} ({byc[c]})</span>')
+        out.append(f'<span class="lg" data-c="{c}"><i class="dot" style="background:{c}"></i> {lab.get(c, lab["_fb"])} ({byc[c]})</span>')
     if byc.get("#9aa3b2"):
-        out.append(f'<span class="lg" data-c="#9aa3b2"><i class="dot" style="background:#9aa3b2"></i> אשכולות קטנים ({byc["#9aa3b2"]})</span>')
-    out.append('<span><i class="dot" style="background:#fff;border:2.5px solid #d64545"></i> בסיכון</span>')
+        out.append(f'<span class="lg" data-c="#9aa3b2"><i class="dot" style="background:#9aa3b2"></i> {lab["_small"]} ({byc["#9aa3b2"]})</span>')
+    out.append(f'<span><i class="dot" style="background:#fff;border:2.5px solid #d64545"></i> {lab["_risk"]}</span>')
     out.append('</div>')
     return "\n      ".join(out)
 
 
 # ---------------- qualitative (deterministic) ----------------
-def grade(h):
+def grade(h, lang="he"):
     mom = h["momentum_pct_14d_vs_prior"]; resp = h["question_response_rate_pct"]; conc = h["concentration_top10pct_senders_pct"]
     growth, answered, concentrated = mom >= 10, resp >= 75, conc >= 45
-    if growth and answered and not concentrated: return "A-", "צמיחה רחבה ומענה גבוה"
-    if growth and answered and concentrated: return "B+", "צמיחה חזקה, ריכוזיות גבוהה"
-    if answered and not growth: return "B", "יציב עם מענה טוב"
-    if growth and not answered: return "C+", "צומח אך שאלות נופלות"
-    return "C", "זקוק לדחיפה במעורבות"
+    V = {
+        "he": {"A-": "צמיחה רחבה ומענה גבוה", "B+": "צמיחה חזקה, ריכוזיות גבוהה", "B": "יציב עם מענה טוב",
+               "C+": "צומח אך שאלות נופלות", "C": "זקוק לדחיפה במעורבות"},
+        "en": {"A-": "Broad growth, high response", "B+": "Strong growth, high concentration", "B": "Stable with good response",
+               "C+": "Growing but questions slip", "C": "Needs an engagement push"},
+    }[lang]
+    if growth and answered and not concentrated: return "A-", V["A-"]
+    if growth and answered and concentrated: return "B+", V["B+"]
+    if answered and not growth: return "B", V["B"]
+    if growth and not answered: return "C+", V["C+"]
+    return "C", V["C"]
 
 
-def bl_block(meta, h, members, atrisk):
+def bl_block(meta, h, members, atrisk, lang="he"):
     top = max(members.items(), key=lambda kv: kv[1]["messages"])
     mom = h["momentum_pct_14d_vs_prior"]
     icon = "✅" if mom >= 0 else "🔻"
+    sign = "+" if mom >= 0 else ""
+    r, p = h["recent_14d_messages"], h["prior_14d_messages"]
+    conc = h["concentration_top10pct_senders_pct"]
     s = []
-    s.append(f'<div class="bl"><span class="ic">{icon}</span><div><b>מומנטום:</b> {"+" if mom>=0 else ""}{mom}% בשבועיים האחרונים ({h["recent_14d_messages"]} מול {h["prior_14d_messages"]} הודעות).</div></div>')
-    s.append(f'<div class="bl"><span class="ic">⚠️</span><div><b>ריכוזיות:</b> {short(top[0])} לבד/ה = {top[1]["share_pct"]}% מההודעות. 10% מהחברים מייצרים {h["concentration_top10pct_senders_pct"]}% מהתוכן.</div></div>')
-    if atrisk:
-        s.append(f'<div class="bl"><span class="ic">👥</span><div><b>{len(atrisk)} חברים בסיכון</b> — חברים קבועים ששקטו 14+ ימים. ראו לשונית "אנשים".</div></div>')
+    if lang == "he":
+        s.append(f'<div class="bl"><span class="ic">{icon}</span><div><b>מומנטום:</b> {sign}{mom}% בשבועיים האחרונים ({r} מול {p} הודעות).</div></div>')
+        s.append(f'<div class="bl"><span class="ic">⚠️</span><div><b>ריכוזיות:</b> {short(top[0])} לבד/ה = {top[1]["share_pct"]}% מההודעות. 10% מהחברים מייצרים {conc}% מהתוכן.</div></div>')
+        if atrisk:
+            s.append(f'<div class="bl"><span class="ic">👥</span><div><b>{len(atrisk)} חברים בסיכון</b> — חברים קבועים ששקטו 14+ ימים. ראו לשונית "אנשים".</div></div>')
+    else:
+        s.append(f'<div class="bl"><span class="ic">{icon}</span><div><b>Momentum:</b> {sign}{mom}% in the last two weeks ({r} vs {p} messages).</div></div>')
+        s.append(f'<div class="bl"><span class="ic">⚠️</span><div><b>Concentration:</b> {short(top[0])} alone = {top[1]["share_pct"]}% of messages. 10% of members produce {conc}% of the content.</div></div>')
+        if atrisk:
+            s.append(f'<div class="bl"><span class="ic">👥</span><div><b>{len(atrisk)} members at risk</b> — regulars who went quiet 14+ days. See the People tab.</div></div>')
     return "\n      ".join(s)
 
 
-def trends_notes(dow, hours):
+def trends_notes(dow, hours, lang="he"):
     top_days = sorted(dow, key=lambda x: -x[1])[:2]
     top_hour = max(range(24), key=lambda i: hours[i])
-    return ('<div class="bl"><span class="ic">📅</span><div><b>הימים החזקים:</b> ' +
-            " · ".join(f"{d} ({v})" for d, v in top_days) +
-            '.</div></div>\n      <div class="bl"><span class="ic">🕘</span><div><b>חלון הזהב:</b> סביב ' +
-            f'{top_hour}:00 — תזמנו תוכן חשוב לשעות השיא.</div></div>')
+    days = " · ".join(f"{d} ({v})" for d, v in top_days)
+    if lang == "he":
+        return ('<div class="bl"><span class="ic">📅</span><div><b>הימים החזקים:</b> ' + days +
+                '.</div></div>\n      <div class="bl"><span class="ic">🕘</span><div><b>חלון הזהב:</b> סביב ' +
+                f'{top_hour}:00 — תזמנו תוכן חשוב לשעות השיא.</div></div>')
+    return ('<div class="bl"><span class="ic">📅</span><div><b>Strong days:</b> ' + days +
+            '.</div></div>\n      <div class="bl"><span class="ic">🕘</span><div><b>Golden window:</b> around ' +
+            f'{top_hour}:00 — schedule important content for peak hours.</div></div>')
 
 
 def prow(cls, name, detail):
     return f'<div class="prow {cls}"><div class="nm">{esc(name)}</div><div class="dt">{esc(detail)}</div></div>'
 
 
-def champions_block(members):
+def champions_block(members, lang="he"):
     ch = sorted(members.items(), key=lambda kv: (-kv[1]["conversations_started"], -kv[1]["replies_received"]))[:3]
-    return "\n      ".join(prow("", short(n), f'{m["messages"]} הודעות · פתח/ה {m["conversations_started"]} שיחות · {m["replies_received"]} תגובות') for n, m in ch)
+    if lang == "he":
+        fmt = lambda m: f'{m["messages"]} הודעות · פתח/ה {m["conversations_started"]} שיחות · {m["replies_received"]} תגובות'
+    else:
+        fmt = lambda m: f'{m["messages"]} messages · started {m["conversations_started"]} convos · {m["replies_received"]} replies'
+    return "\n      ".join(prow("", short(n), fmt(m)) for n, m in ch)
 
 
-def atrisk_block(atrisk, members):
+def atrisk_block(atrisk, members, lang="he"):
     rows = []
     for n in atrisk[:8]:
         m = members.get(n, {})
         last = m.get("last_seen", "")
-        rows.append(prow("risk", short(n), f'{m.get("messages",0)} הודעות · {m.get("replies_received",0)} תגובות · פעילה אחרונה {last}'))
-    return "\n      ".join(rows) if rows else '<div class="dt">אין חברים בסיכון 🎉</div>'
+        if lang == "he":
+            detail = f'{m.get("messages",0)} הודעות · {m.get("replies_received",0)} תגובות · פעילה אחרונה {last}'
+        else:
+            detail = f'{m.get("messages",0)} messages · {m.get("replies_received",0)} replies · last active {last}'
+        rows.append(prow("risk", short(n), detail))
+    empty = '<div class="dt">אין חברים בסיכון 🎉</div>' if lang == "he" else '<div class="dt">No members at risk 🎉</div>'
+    return "\n      ".join(rows) if rows else empty
 
 
-def unanswered_block(questions):
+def unanswered_block(questions, lang="he"):
     un = [q for q in questions if not q.get("answered")]
     rows = [prow("risk", f'{short(q["sender"])} · {q["date"]}', (q["text"][:90] + "…") if len(q["text"]) > 90 else q["text"]) for q in un[:5]]
-    return (f'<div class="csub">{len(un)} שאלות ללא מענה — כל אחת מלמדת שלשואל אין טעם לשאול</div>\n      ' + "\n      ".join(rows)) if rows else '<div class="dt">כל השאלות קיבלו מענה 👏</div>'
+    if not rows:
+        return '<div class="dt">כל השאלות קיבלו מענה 👏</div>' if lang == "he" else '<div class="dt">All questions were answered 👏</div>'
+    if lang == "he":
+        csub = f'<div class="csub">{len(un)} שאלות ללא מענה — כל אחת מלמדת שלשואל אין טעם לשאול</div>'
+    else:
+        csub = f'<div class="csub">{len(un)} unanswered questions — each teaches that asking is pointless</div>'
+    return csub + '\n      ' + "\n      ".join(rows)
 
 
-def repeated_block(questions, members):
+def repeated_block(questions, members, lang="he"):
     askers = Counter(q["sender"] for q in questions)
     top = askers.most_common(6)
-    rows = [prow("q", short(n), f'{c} שאלות') for n, c in top if c >= 1]
-    return '<div class="csub">מי מניע/ה את השיח בשאלות — נקודות פתיחה לתוכן</div>\n      ' + "\n      ".join(rows)
+    unit = "שאלות" if lang == "he" else "questions"
+    rows = [prow("q", short(n), f'{c} {unit}') for n, c in top if c >= 1]
+    csub = ('<div class="csub">מי מניע/ה את השיח בשאלות — נקודות פתיחה לתוכן</div>' if lang == "he"
+            else '<div class="csub">Who drives the questions — content starting points</div>')
+    return csub + '\n      ' + "\n      ".join(rows)
 
 
-def sparks_block(convs):
+def sparks_block(convs, lang="he"):
     rows = []
     for c in convs[:4]:
         op = c.get("opening", "")[:80]
-        rows.append(prow("spark", f'{short(c["starter"])} · {c["date"]} · {c["messages"]} הודעות · {c["participants"]} משתתפים', op))
-    return '<div class="csub">השיחות שהתפוצצו — מה מצית מעורבות</div>\n      ' + "\n      ".join(rows)
+        if lang == "he":
+            label = f'{short(c["starter"])} · {c["date"]} · {c["messages"]} הודעות · {c["participants"]} משתתפים'
+        else:
+            label = f'{short(c["starter"])} · {c["date"]} · {c["messages"]} messages · {c["participants"]} participants'
+        rows.append(prow("spark", label, op))
+    csub = ('<div class="csub">השיחות שהתפוצצו — מה מצית מעורבות</div>' if lang == "he"
+            else '<div class="csub">Conversations that took off — what sparks engagement</div>')
+    return csub + '\n      ' + "\n      ".join(rows)
 
 
-def actions_block(members, atrisk, questions):
+def actions_block(members, atrisk, questions, lang="he"):
     acts = []
+    he = lang == "he"
     if atrisk:
         n = atrisk[0]; m = members.get(n, {})
-        acts.append(("הודעה אישית ל" + short(n), f'{m.get("messages",0)} הודעות ו-{m.get("replies_received",0)} תגובות, שקט/ה מאז {m.get("last_seen","")}. תודה אישית + הזמנה לפתוח דיון.'))
+        if he:
+            acts.append(("הודעה אישית ל" + short(n), f'{m.get("messages",0)} הודעות ו-{m.get("replies_received",0)} תגובות, שקט/ה מאז {m.get("last_seen","")}. תודה אישית + הזמנה לפתוח דיון.'))
+        else:
+            acts.append(("Message " + short(n) + " personally", f'{m.get("messages",0)} messages and {m.get("replies_received",0)} replies, quiet since {m.get("last_seen","")}. A personal thank-you + invite them to open a discussion.'))
     un = [q for q in questions if not q.get("answered")]
     if un:
-        acts.append(("ענו על שאלה שנפלה", f'{short(un[0]["sender"])} שאל/ה ואיש לא ענה — מענה פומבי מחזיר אמון.'))
+        if he:
+            acts.append(("ענו על שאלה שנפלה", f'{short(un[0]["sender"])} שאל/ה ואיש לא ענה — מענה פומבי מחזיר אמון.'))
+        else:
+            acts.append(("Answer a dropped question", f'{short(un[0]["sender"])} asked and nobody answered — a public reply restores trust.'))
     ch = sorted(members.items(), key=lambda kv: -kv[1]["conversations_started"])[:1]
     if ch:
-        acts.append(("חיזוק אלוף/ה", f'{short(ch[0][0])} מוביל/ה בפתיחת שיחות — תנו במה או צ׳ק-אין אישי כדי לא לשחוק.'))
+        if he:
+            acts.append(("חיזוק אלוף/ה", f'{short(ch[0][0])} מוביל/ה בפתיחת שיחות — תנו במה או צ׳ק-אין אישי כדי לא לשחוק.'))
+        else:
+            acts.append(("Support a champion", f'{short(ch[0][0])} leads in starting conversations — give them a stage or a personal check-in so they don\'t burn out.'))
     rows = []
     for t, d in acts:
         rows.append(f'<label class="act"><input type="checkbox"><div class="body"><b>{esc(t)}</b> — {esc(d)}</div></label>')
-    rows.append('<div class="tip">💡 סימון וי נשמר רק בזמן הצפייה — הדשבורד לא שומר נתונים.</div>')
+    tip = ('💡 סימון וי נשמר רק בזמן הצפייה — הדשבורד לא שומר נתונים.' if he
+           else '💡 Check-offs are kept only while viewing — the dashboard stores no data.')
+    rows.append(f'<div class="tip">{tip}</div>')
     return "\n      ".join(rows)
 
 
-NET_NOTES_STATIC = (
-    '<div class="bl"><span class="ic">🧠</span><div><b>מידע = הדבקה פשוטה:</b> חשיפה אחת מספיקה. הזרימו הכרזות דרך הגשרים — הצמתים הגדולים והמחברים.</div></div>\n'
-    '      <div class="bl"><span class="ic">🏃</span><div><b>התנהגות = הדבקה מורכבת:</b> אימוץ כלי/הצטרפות לאירוע דורש חיזוק חברתי. גייסו 2–3 חברים מאותו אשכול צבעוני — לא בודדים מפוזרים.</div></div>\n'
-    '      <div class="bl"><span class="ic">🌉</span><div><b>גשרים חלשים:</b> הקווים המקווקווים בין אשכולות הם היכן שמידע חדש נכנס. חיזוקם שווה יותר מקשר נוסף בתוך אשכול צפוף.</div></div>')
+NET_NOTES = {
+    "he": (
+        '<div class="bl"><span class="ic">🧠</span><div><b>מידע = הדבקה פשוטה:</b> חשיפה אחת מספיקה. הזרימו הכרזות דרך הגשרים — הצמתים הגדולים והמחברים.</div></div>\n'
+        '      <div class="bl"><span class="ic">🏃</span><div><b>התנהגות = הדבקה מורכבת:</b> אימוץ כלי/הצטרפות לאירוע דורש חיזוק חברתי. גייסו 2–3 חברים מאותו אשכול צבעוני — לא בודדים מפוזרים.</div></div>\n'
+        '      <div class="bl"><span class="ic">🌉</span><div><b>גשרים חלשים:</b> הקווים המקווקווים בין אשכולות הם היכן שמידע חדש נכנס. חיזוקם שווה יותר מקשר נוסף בתוך אשכול צפוף.</div></div>'),
+    "en": (
+        '<div class="bl"><span class="ic">🧠</span><div><b>Information = simple contagion:</b> one exposure is enough. Push announcements through the bridges — the big nodes and the connectors.</div></div>\n'
+        '      <div class="bl"><span class="ic">🏃</span><div><b>Behavior = complex contagion:</b> adopting a tool or joining an event needs social reinforcement. Recruit 2–3 members from the same colored cluster — not scattered individuals.</div></div>\n'
+        '      <div class="bl"><span class="ic">🌉</span><div><b>Weak bridges:</b> the dashed lines between clusters are where new information enters. Strengthening them is worth more than another tie inside an already-dense cluster.</div></div>'),
+}
 
 
-def kpis_block(meta, h, g, verdict):
+def kpis_block(meta, h, g, verdict, lang="he"):
     mom = h["momentum_pct_14d_vs_prior"]
     momcol = "var(--green)" if mom >= 0 else "var(--red)"
+    sign = "+" if mom >= 0 else ""
+    if lang == "he":
+        L = {"grade": "ציון בריאות", "mom": "מומנטום 14 יום", "momfoot": f'{h["recent_14d_messages"]} מול {h["prior_14d_messages"]} הודעות',
+             "wa": "פעילים שבועיים", "wafoot": f'מתוך {meta["active_senders"]} שכתבו אי-פעם', "conc": "ריכוזיות",
+             "concfoot": "מההודעות מ-10% מהחברים", "resp": "מענה לשאלות", "respfoot": f'{h["questions_answered"]} מתוך {h["questions_total"]}',
+             "tot": "סה״כ הודעות", "totfoot": f'על פני {meta["span_days"]} ימים'}
+    else:
+        L = {"grade": "Health grade", "mom": "Momentum 14d", "momfoot": f'{h["recent_14d_messages"]} vs {h["prior_14d_messages"]} messages',
+             "wa": "Weekly active", "wafoot": f'of {meta["active_senders"]} who ever posted', "conc": "Concentration",
+             "concfoot": "of messages from 10% of members", "resp": "Question response", "respfoot": f'{h["questions_answered"]} of {h["questions_total"]}',
+             "tot": "Total messages", "totfoot": f'over {meta["span_days"]} days'}
     return f'''<div class="kpis">
-      <div class="kpi grade"><div class="lbl">ציון בריאות</div><div class="big">{g}</div><div class="foot">{verdict}</div></div>
-      <div class="kpi"><div class="lbl">מומנטום 14 יום</div><div class="big" style="color:{momcol}">{"+" if mom>=0 else ""}{mom}%</div><div class="foot">{h["recent_14d_messages"]} מול {h["prior_14d_messages"]} הודעות</div></div>
-      <div class="kpi"><div class="lbl">פעילים שבועיים</div><div class="big">{h["weekly_active_senders"]}</div><div class="foot">מתוך {meta["active_senders"]} שכתבו אי-פעם</div></div>
-      <div class="kpi"><div class="lbl">ריכוזיות</div><div class="big">{h["concentration_top10pct_senders_pct"]}%</div><div class="foot">מההודעות מ-10% מהחברים</div></div>
-      <div class="kpi"><div class="lbl">מענה לשאלות</div><div class="big">{h["question_response_rate_pct"]}%</div><div class="foot">{h["questions_answered"]} מתוך {h["questions_total"]}</div></div>
-      <div class="kpi"><div class="lbl">סה״כ הודעות</div><div class="big">{meta["total_messages"]}</div><div class="foot">על פני {meta["span_days"]} ימים</div></div>
+      <div class="kpi grade"><div class="lbl">{L["grade"]}</div><div class="big">{g}</div><div class="foot">{verdict}</div></div>
+      <div class="kpi"><div class="lbl">{L["mom"]}</div><div class="big" style="color:{momcol}">{sign}{mom}%</div><div class="foot">{L["momfoot"]}</div></div>
+      <div class="kpi"><div class="lbl">{L["wa"]}</div><div class="big">{h["weekly_active_senders"]}</div><div class="foot">{L["wafoot"]}</div></div>
+      <div class="kpi"><div class="lbl">{L["conc"]}</div><div class="big">{h["concentration_top10pct_senders_pct"]}%</div><div class="foot">{L["concfoot"]}</div></div>
+      <div class="kpi"><div class="lbl">{L["resp"]}</div><div class="big">{h["question_response_rate_pct"]}%</div><div class="foot">{L["respfoot"]}</div></div>
+      <div class="kpi"><div class="lbl">{L["tot"]}</div><div class="big">{meta["total_messages"]}</div><div class="foot">{L["totfoot"]}</div></div>
     </div>'''
+
+
+def localize_template(tpl, lang, n_members, n_atrisk, n_unanswered, n_questions):
+    """Fill the frozen counts (Bug 1) and, for English chats, translate the static chrome (Bug 2).
+    The template is authored in Hebrew; for 'he' we only patch the counts so output is byte-stable."""
+    N, A, U, Q = n_members, n_atrisk, n_unanswered, n_questions
+    if lang == "he":
+        return (tpl
+                .replace("חברים (74)", f"חברים ({N})")
+                .replace("כל החברים הפעילים (74)", f"כל החברים הפעילים ({N})")
+                .replace("מפת קשרים — כל 74 החברים", f"מפת קשרים — כל {N} החברים")
+                .replace("10 חברים קבועים ששקטים 14+ ימים", f"{A} חברים קבועים ששקטים 14+ ימים")
+                .replace("🕳️ שאלות ללא מענה (16 מתוך 100)", f"🕳️ שאלות ללא מענה ({U} מתוך {Q})"))
+    reps = [
+        ('<html lang="he" dir="rtl">', '<html lang="en" dir="ltr">'),
+        # tabs + section headings (each Hebrew label appears in both nav and <h2>)
+        (">סקירה</button>", ">Overview</button>"), ('<h2 class="sec">סקירה</h2>', '<h2 class="sec">Overview</h2>'),
+        (">מגמות</button>", ">Trends</button>"), ('<h2 class="sec">מגמות</h2>', '<h2 class="sec">Trends</h2>'),
+        (">אנשים</button>", ">People</button>"), ('<h2 class="sec">אנשים</h2>', '<h2 class="sec">People</h2>'),
+        ("חברים (74)</button>", f"Members ({N})</button>"),
+        ('<h2 class="sec">כל החברים הפעילים (74)</h2>', f'<h2 class="sec">All active members ({N})</h2>'),
+        (">תוכן ושאלות</button>", ">Content &amp; Questions</button>"), ('<h2 class="sec">תוכן ושאלות</h2>', '<h2 class="sec">Content &amp; Questions</h2>'),
+        (">מפת קשרים</button>", ">Network</button>"), ('<h2 class="sec">מפת קשרים</h2>', '<h2 class="sec">Network</h2>'),
+        (">פעולות לשבוע</button>", ">Actions</button>"), ('<h2 class="sec">פעולות לשבוע</h2>', '<h2 class="sec">Actions</h2>'),
+        # overview
+        ("<h3>נפח יומי — כל התקופה</h3>", "<h3>Daily volume — full period</h3>"),
+        ("הודעות ליום · ריחוף לפרטים", "Messages per day · hover for details"),
+        ("<h3>השורה התחתונה</h3>", "<h3>Bottom line</h3>"),
+        # trends
+        ("<h3>מפת חום — יום × שעה</h3>", "<h3>Heatmap — day × hour</h3>"),
+        ("מתי הקבוצה חיה · כהה יותר = יותר הודעות", "When the group is alive · darker = more messages"),
+        ("<h3>לפי יום בשבוע</h3>", "<h3>By day of week</h3>"),
+        ("<h3>לפי שעה</h3>", "<h3>By hour</h3>"),
+        ("<h3>מה זה אומר</h3>", "<h3>What it means</h3>"),
+        # people
+        ("<h3>🏆 אלופים</h3>", "<h3>🏆 Champions</h3>"),
+        ("פותחים שיחות שמקבלות תגובות", "Start conversations that get replies"),
+        ("<h3>⚠️ בסיכון — היו כאן ונעלמו</h3>", "<h3>⚠️ At risk — were here, went quiet</h3>"),
+        ("10 חברים קבועים ששקטים 14+ ימים", f"{A} regulars silent 14+ days"),
+        # members
+        ('placeholder="חיפוש חבר/ה..."', 'placeholder="Search member..."'),
+        (">שם <span", ">Name <span"), (">הודעות <span", ">Messages <span"),
+        (">% מהקבוצה <span", ">% of group <span"), (">פתח/ה שיחות <span", ">Convos started <span"),
+        (">תגובות שקיבל/ה <span", ">Replies received <span"), (">שאלות <span", ">Questions <span"),
+        # content
+        ("<h3>🔁 שאלות חוזרות — לוח התוכן המוכן שלכם</h3>", "<h3>🔁 Repeated questions — your ready-made content calendar</h3>"),
+        ("שאלה שנשאלה 2+ פעמים ע״י אנשים שונים = הזדמנות תוכן", "A question asked 2+ times by different people = a content opportunity"),
+        ("🕳️ שאלות ללא מענה (16 מתוך 100)", f"🕳️ Unanswered questions ({U} of {Q})"),
+        ("כל שאלה ללא מענה מלמדת שלשואל זה חסר טעם", "Every unanswered question teaches that asking is pointless"),
+        ("<h3>💬 מה מצית שיחה כאן</h3>", "<h3>💬 What sparks conversation here</h3>"),
+        # network
+        ("🕸️ מפת קשרים — כל 74 החברים", f"🕸️ Network map — all {N} members"),
+        ("גודל = נפח הודעות · צבע = אשכול · טבעת אדומה = בסיכון · קו מלא = קשר חזק · <b>לחיצה על צומת</b> פותחת כרטיס · גרירה מזיזה · גלגלת = זום",
+         "Size = message volume · color = cluster · red ring = at risk · solid line = strong tie · <b>click a node</b> for a card · drag to move · scroll to zoom"),
+        ('placeholder="🔍 חיפוש חבר/ה..."', 'placeholder="🔍 Search member..."'),
+        (" קשרים חלשים</label>", " Weak ties</label>"),
+        (" כל השמות</label>", " All names</label>"),
+        ("עוצמת קשר מינ׳ <input", "Min tie strength <input"),
+        (">איפוס</button>", ">Reset</button>"),
+        ("מחובר/ת אל (לפי עוצמה):", "Connected to (by strength):"),
+        ("<h3>איך קוראים את המפה</h3>", "<h3>How to read the map</h3>"),
+        # actions
+        ("<h3>שלוש פעולות לשבוע הקרוב</h3>", "<h3>Three actions for the coming week</h3>"),
+        ('פעולות עם שם — לא "לעשות אנגייג׳מנט"', 'Actions with names — not "do engagement"'),
+    ]
+    for a, b in reps:
+        tpl = tpl.replace(a, b)
+    return tpl
+
+
+def localize_js(js, lang):
+    """Translate the strings baked into the dashboard's JavaScript (heatmap day names, member
+    counter, and the tie-map node panel). Hebrew is the authored default, so 'he' is a no-op."""
+    if lang == "he":
+        return js
+    reps = [
+        ("['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת']", "['Sun','Mon','Tue','Wed','Thu','Fri','Sat']"),
+        ("מציג ${rows.length} מתוך ${members.length} חברים", "Showing ${rows.length} of ${members.length} members"),
+        ("'אשכול: '+n.cl+' · '+n.deg+' קשרים'", "'Cluster: '+n.cl+' · '+n.deg+' ties'"),
+        ("[['הודעות',n.m],['% מהקבוצה',n.pct+'%'],['פתח/ה שיחות',n.starts],['תגובות',n.replies],['שאלות',n.q],['קשרים',n.deg]]",
+         "[['Messages',n.m],['% of group',n.pct+'%'],['Convos',n.starts],['Replies',n.replies],['Questions',n.q],['Ties',n.deg]]"),
+        ("אין קשרים מתועדים", "No recorded ties"),
+    ]
+    for a, b in reps:
+        js = js.replace(a, b)
+    return js
 
 
 def main():
@@ -313,6 +502,8 @@ def main():
     ap.add_argument("--title", default=None)
     ap.add_argument("--total-members", type=int, default=None)
     ap.add_argument("--anonymize", action="store_true")
+    ap.add_argument("--lang", choices=["auto", "he", "en"], default="auto",
+                    help="Dashboard language. 'auto' detects from the chat (default).")
     args = ap.parse_args()
 
     messages, sysev = P.parse(args.chat)
@@ -322,7 +513,8 @@ def main():
     atrisk = metrics["at_risk_members"]
     questions = metrics["questions"]
     convs = metrics["top_conversations"]
-    title = args.title or "דופק קהילה"
+    lang = detect_lang(messages) if args.lang == "auto" else args.lang
+    title = args.title or ("דופק קהילה" if lang == "he" else "Community Pulse")
 
     # daily full series
     d0, d1 = dparse(meta["date_range"][0]), dparse(meta["date_range"][1])
@@ -351,7 +543,7 @@ def main():
     hour_svg = bar_v(hours, [f"{i}:00 — {hours[i]}" for i in range(24)], [0, max(hours) // 2 or 1, max(hours) or 1], max(hours), hlab)
     bdw = metrics["time_patterns"]["by_day_of_week"]
     order = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
-    dow = [(HEB_DOW[d], bdw.get(d, 0)) for d in order]
+    dow = [(DOW_NAMES[lang][d], bdw.get(d, 0)) for d in order]
     dowsvg = dow_svg(dow)
 
     # heatmap grid
@@ -369,37 +561,48 @@ def main():
     # network
     net = build_network(messages, members, set(atrisk))
     nsvg = net_svg(net)
-    ndata = net_data(net, members)
+    ndata = net_data(net, members, lang)
     nopts = "".join(f'<option value="{esc(n["id"])}">' for n in net["nodes"])
-    nleg = net_legend(net)
+    nleg = net_legend(net, lang)
 
-    g, verdict = grade(h)
+    g, verdict = grade(h, lang)
     span = meta["span_days"]
-    subtitle = f'{d0.day}.{d0.month}–{d1.day}.{d1.month}.{d1.year} · {span} ימים · {meta["total_messages"]} הודעות · {meta["active_senders"]} חברים פעילים'
+    if lang == "he":
+        subtitle = f'{d0.day}.{d0.month}–{d1.day}.{d1.month}.{d1.year} · {span} ימים · {meta["total_messages"]} הודעות · {meta["active_senders"]} חברים פעילים'
+        footer = f'נוצר מייצוא וואטסאפ · כל המספרים חושבו דטרמיניסטית · {d1.day}.{d1.month}.{d1.year}'
+    else:
+        subtitle = f'{d0.day}.{d0.month}–{d1.day}.{d1.month}.{d1.year} · {span} days · {meta["total_messages"]} messages · {meta["active_senders"]} active members'
+        footer = f'Generated from a WhatsApp export · all numbers computed deterministically · {d1.day}.{d1.month}.{d1.year}'
+
+    # counts that fix the frozen labels (Bug 1)
+    n_unanswered = h["questions_total"] - h["questions_answered"]
 
     # JS
     js = base64.b64decode(JS_TPL_B64).decode("utf-8")
+    js = localize_js(js, lang)
     js = js.replace("__HEATGRID__", json.dumps(grid))
     js = js.replace("__MEMBERS__", json.dumps(rows, ensure_ascii=False))
     js = js.replace("__RISK__", json.dumps(risk_names, ensure_ascii=False))
     js = js.replace("__NETDATA__", json.dumps(ndata, ensure_ascii=False, separators=(",", ":")))
 
     html = base64.b64decode(TEMPLATE_B64).decode("utf-8")
+    # localize the static chrome + fill the frozen counts before injecting generated blocks
+    html = localize_template(html, lang, meta["active_senders"], len(atrisk), n_unanswered, h["questions_total"])
     repl = {
         "__TITLE__": esc(title), "__SUBTITLE__": esc(subtitle),
-        "__KPIS__": kpis_block(meta, h, g, verdict),
+        "__KPIS__": kpis_block(meta, h, g, verdict, lang),
         "__DAILY_SVG__": daily_svg, "__DOW_SVG__": dowsvg, "__HOUR_SVG__": hour_svg,
-        "__BOTTOMLINE__": bl_block(meta, h, members, atrisk),
-        "__TRENDS_NOTES__": trends_notes(dow, hours),
-        "__CHAMPIONS__": champions_block(members),
-        "__ATRISK__": atrisk_block(atrisk, members),
-        "__REPEATED_Q__": repeated_block(questions, members),
-        "__UNANSWERED__": unanswered_block(questions),
-        "__SPARKS__": sparks_block(convs),
+        "__BOTTOMLINE__": bl_block(meta, h, members, atrisk, lang),
+        "__TRENDS_NOTES__": trends_notes(dow, hours, lang),
+        "__CHAMPIONS__": champions_block(members, lang),
+        "__ATRISK__": atrisk_block(atrisk, members, lang),
+        "__REPEATED_Q__": repeated_block(questions, members, lang),
+        "__UNANSWERED__": unanswered_block(questions, lang),
+        "__SPARKS__": sparks_block(convs, lang),
         "__NET_SVG__": nsvg, "__NET_OPTIONS__": nopts, "__NET_LEGEND__": nleg,
-        "__NET_NOTES__": NET_NOTES_STATIC,
-        "__ACTIONS__": actions_block(members, atrisk, questions),
-        "__FOOTER__": f'נוצר מייצוא וואטסאפ · כל המספרים חושבו דטרמיניסטית · {d1.day}.{d1.month}.{d1.year}',
+        "__NET_NOTES__": NET_NOTES[lang],
+        "__ACTIONS__": actions_block(members, atrisk, questions, lang),
+        "__FOOTER__": footer,
         "__SCRIPT__": js,
     }
     for k, v in repl.items():
