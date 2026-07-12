@@ -64,6 +64,29 @@ def esc(s):
     return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
+def sj(obj, **kw):
+    """JSON encoded for safe embedding inside a <script> block. A WhatsApp display name is
+    attacker-controlled (any group member can set theirs to `</script>...`), and these blobs
+    get shared publicly, so neutralize the </script> breakout and the two JS line separators."""
+    out = json.dumps(obj, **kw)
+    out = out.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+    out = out.replace(" ", "\\u2028").replace(" ", "\\u2029")
+    return out
+
+
+def apply_repl(text, pairs, ctx):
+    """Apply (find, replace) pairs, warning to stderr if an expected `find` is missing. A missed
+    match means the base64 template/JS drifted from these literals, and .replace() would silently
+    no-op — exactly how the frozen-count and Hebrew-chrome bugs slipped through before. Fail loud."""
+    missing = [a for a, _ in pairs if a not in text]
+    if missing:
+        sys.stderr.write(f"[build_dashboard] WARNING ({ctx}): {len(missing)} expected string(s) not "
+                         f"found — template may have drifted, output may be wrong. First: {missing[0]!r}\n")
+    for a, b in pairs:
+        text = text.replace(a, b)
+    return text
+
+
 def dparse(s):
     return datetime.strptime(s, "%Y-%m-%d").date()
 
@@ -258,12 +281,12 @@ def bl_block(meta, h, members, atrisk, lang="he", atrisk_total=None):
     s = []
     if lang == "he":
         s.append(f'<div class="bl"><span class="ic">{icon}</span><div><b>מומנטום:</b> {sign}{mom}% בשבועיים האחרונים ({r} מול {p} הודעות).</div></div>')
-        s.append(f'<div class="bl"><span class="ic">⚠️</span><div><b>ריכוזיות:</b> {short(top[0])} לבד/ה = {top[1]["share_pct"]}% מההודעות. 10% מהחברים מייצרים {conc}% מהתוכן.</div></div>')
+        s.append(f'<div class="bl"><span class="ic">⚠️</span><div><b>ריכוזיות:</b> {esc(short(top[0]))} לבד/ה = {top[1]["share_pct"]}% מההודעות. 10% מהחברים מייצרים {conc}% מהתוכן.</div></div>')
         if atrisk_total:
             s.append(f'<div class="bl"><span class="ic">👥</span><div><b>{atrisk_total} חברים בסיכון</b> — חברים קבועים ששקטו 14+ ימים. ראו לשונית "אנשים".</div></div>')
     else:
         s.append(f'<div class="bl"><span class="ic">{icon}</span><div><b>Momentum:</b> {sign}{mom}% in the last two weeks ({r} vs {p} messages).</div></div>')
-        s.append(f'<div class="bl"><span class="ic">⚠️</span><div><b>Concentration:</b> {short(top[0])} alone = {top[1]["share_pct"]}% of messages. 10% of members produce {conc}% of the content.</div></div>')
+        s.append(f'<div class="bl"><span class="ic">⚠️</span><div><b>Concentration:</b> {esc(short(top[0]))} alone = {top[1]["share_pct"]}% of messages. 10% of members produce {conc}% of the content.</div></div>')
         if atrisk_total:
             s.append(f'<div class="bl"><span class="ic">👥</span><div><b>{atrisk_total} members at risk</b> — regulars who went quiet 14+ days. See the People tab.</div></div>')
     return "\n      ".join(s)
@@ -416,12 +439,14 @@ def localize_template(tpl, lang, n_members, n_atrisk, n_unanswered, n_questions)
     The template is authored in Hebrew; for 'he' we only patch the counts so output is byte-stable."""
     N, A, U, Q = n_members, n_atrisk, n_unanswered, n_questions
     if lang == "he":
-        return (tpl
-                .replace("חברים (74)", f"חברים ({N})")
-                .replace("כל החברים הפעילים (74)", f"כל החברים הפעילים ({N})")
-                .replace("מפת קשרים — כל 74 החברים", f"מפת קשרים — כל {N} החברים")
-                .replace("10 חברים קבועים ששקטים 14+ ימים", f"{A} חברים קבועים ששקטים 14+ ימים")
-                .replace("🕳️ שאלות ללא מענה (16 מתוך 100)", f"🕳️ שאלות ללא מענה ({U} מתוך {Q})"))
+        counts = [
+            ("חברים (74)", f"חברים ({N})"),
+            ("כל החברים הפעילים (74)", f"כל החברים הפעילים ({N})"),
+            ("מפת קשרים — כל 74 החברים", f"מפת קשרים — כל {N} החברים"),
+            ("10 חברים קבועים ששקטים 14+ ימים", f"{A} חברים קבועים ששקטים 14+ ימים"),
+            ("🕳️ שאלות ללא מענה (16 מתוך 100)", f"🕳️ שאלות ללא מענה ({U} מתוך {Q})"),
+        ]
+        return apply_repl(tpl, counts, "he counts")
     reps = [
         ('<html lang="he" dir="rtl">', '<html lang="en" dir="ltr">'),
         # tabs + section headings (each Hebrew label appears in both nav and <h2>)
@@ -474,9 +499,7 @@ def localize_template(tpl, lang, n_members, n_atrisk, n_unanswered, n_questions)
         ("<h3>שלוש פעולות לשבוע הקרוב</h3>", "<h3>Three actions for the coming week</h3>"),
         ('פעולות עם שם — לא "לעשות אנגייג׳מנט"', 'Actions with names — not "do engagement"'),
     ]
-    for a, b in reps:
-        tpl = tpl.replace(a, b)
-    return tpl
+    return apply_repl(tpl, reps, "en template")
 
 
 def localize_js(js, lang):
@@ -492,9 +515,7 @@ def localize_js(js, lang):
          "[['Messages',n.m],['% of group',n.pct+'%'],['Convos',n.starts],['Replies',n.replies],['Questions',n.q],['Ties',n.deg]]"),
         ("אין קשרים מתועדים", "No recorded ties"),
     ]
-    for a, b in reps:
-        js = js.replace(a, b)
-    return js
+    return apply_repl(js, reps, "en js")
 
 
 def main():
@@ -583,10 +604,10 @@ def main():
     # JS
     js = base64.b64decode(JS_TPL_B64).decode("utf-8")
     js = localize_js(js, lang)
-    js = js.replace("__HEATGRID__", json.dumps(grid))
-    js = js.replace("__MEMBERS__", json.dumps(rows, ensure_ascii=False))
-    js = js.replace("__RISK__", json.dumps(risk_names, ensure_ascii=False))
-    js = js.replace("__NETDATA__", json.dumps(ndata, ensure_ascii=False, separators=(",", ":")))
+    js = js.replace("__HEATGRID__", sj(grid))
+    js = js.replace("__MEMBERS__", sj(rows, ensure_ascii=False))
+    js = js.replace("__RISK__", sj(risk_names, ensure_ascii=False))
+    js = js.replace("__NETDATA__", sj(ndata, ensure_ascii=False, separators=(",", ":")))
 
     html = base64.b64decode(TEMPLATE_B64).decode("utf-8")
     # localize the static chrome + fill the frozen counts before injecting generated blocks

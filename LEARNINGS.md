@@ -57,6 +57,36 @@ Notes captured while building the first full interactive dashboard from a real e
    **Rule: if the report is localized, the dashboard has to be too - the chrome is content, not
    decoration.**
 
+## Hardening (a shared, single-file dashboard is a small attack/breakage surface)
+
+8. **A member's display name is attacker-controlled text, and the dashboard gets shared.**
+   Names flow into a `<script>` JSON blob (`const members=[...]`) and into HTML. `json.dumps` does
+   not escape `<` or `/`, so anyone in the group can set their WhatsApp name to
+   `</script><script>…</script>` and get script execution in a dashboard a manager forwards to a
+   client or shows in a lecture - stored XSS. The generator now routes every in-`<script>` blob
+   through a `sj()` helper that escapes `<`, `>`, `&`, and the U+2028/U+2029 line separators, and
+   every HTML interpolation of a name through `esc()`. (`--anonymize` also neutralizes it, but the
+   default path must be safe.)
+   **Rule: treat every value that originates in the chat as hostile. Escape for the exact context -
+   `<` inside `<script>`, `&lt;` inside HTML - never trust `json.dumps` alone in a script tag.**
+
+9. **A `str.replace()` that finds nothing fails silently - the worst kind for a templated file.**
+   Localization and the count-patching both work by replacing known literals in the base64
+   template. If that template is ever re-encoded and a literal shifts by one character, `.replace()`
+   is a no-op, no error is raised, and the dashboard silently regresses (English falling back to
+   Hebrew, or a count never getting patched) - the exact failure mode of bugs #6 and #7, reborn as
+   a maintenance trap. The passes now go through `apply_repl()`, which warns to stderr when an
+   expected string is absent.
+   **Rule: when correctness depends on a literal matching, assert the match. A find-and-replace
+   over generated content should fail loud, not quiet.**
+
+10. **Lock the fixes in with a smoke test, or they rot.** `tests/test_dashboard_smoke.py` builds
+    both bundled sample exports and asserts the language/direction, that counts are dynamic (not
+    frozen, and different between the two groups), and that an injected `</script>` name cannot
+    break out. It needs no external data and runs in ~2s. Every bug above would have been caught by
+    it. **Rule: the cheapest guard against a regression you already fixed once is a test that
+    reproduces it.**
+
 ## What the generator keeps deterministic vs. derived
 
 - **Deterministic (straight from the parser/network):** every KPI, all four charts, the heatmap,
