@@ -111,9 +111,32 @@ Pair the PNG with the JSON: name the top connectors, the top **bridges** (high b
 
 When writing the action plan, apply this: announcements name bridges; activation campaigns (challenges, launches, paid offers) name clusters and the 2-3 members inside one cluster to recruit first. Strengthening a second tie between two clusters ("wide bridge") beats adding a third strong tie inside a cluster that is already dense.
 
-### Step 5 - Offer the dashboard (optional flourish)
+### Step 5 - Build the interactive dashboard (one command)
 
-After delivering the report, offer: "Want this as a visual dashboard?" If yes, build a single self-contained HTML file from metrics.json - snapshot cards on top, a daily-volume bar chart, hour/day heatmap, member table, questions list. Inline CSS/JS only, no external libraries, works offline when double-clicked.
+After the report, offer: "Want this as an interactive website?" One command turns the export into a single self-contained HTML dashboard - no external libraries, works offline when double-clicked:
+
+```bash
+python3 scripts/build_dashboard.py CHAT.txt --out dashboard.html [--title "My Community"] [--total-members N] [--anonymize]
+```
+
+What it generates (all inline SVG, computed deterministically from the export):
+- **Snapshot** - health grade + 6 KPI cards (momentum, weekly-active, concentration, question response, totals)
+- **Trends** - full daily-volume bar chart, day x hour heatmap, by-day-of-week and by-hour charts
+- **People** - champions and the full at-risk list
+- **Members** - searchable, sortable table of every active member, with per-member message bars
+- **Content** - top question askers, unanswered questions, and what sparks conversation
+- **Tie map** - a fully interactive network of every member: hover/click a node to open a stats card and highlight its connections, drag nodes, zoom/pan, search any member, filter by minimum tie strength, and mute clusters. At-risk members are ringed in red; node size = message volume; color = conversation cluster.
+- **Actions** - three concrete, named next steps with check-off boxes
+
+The script needs `networkx` (same dependency as Step 4). If missing:
+```bash
+python3 -m venv .venv && .venv/bin/pip install networkx matplotlib
+# then run with:  .venv/bin/python scripts/build_dashboard.py CHAT.txt --out dashboard.html
+```
+
+The narrative blocks (bottom line, champions, at-risk, actions) are auto-derived from the deterministic metrics, so the dashboard stands alone straight out of the script. To sharpen them with the qualitative clustering from Step 2, hand-edit the generated HTML - the numbers, charts, and tie map are already final and never need touching.
+
+**Why it renders everywhere (design constraint, keep it):** zero external `<script src>` and zero `<canvas>`. Every chart and the entire tie map are inline `<svg>`. Nothing depends on a CDN loading or a canvas measuring its container at the right moment, so the file renders identically in any browser, email preview, or embedded webview - online or offline. If you extend the dashboard, hold this line: no CDNs, no canvas.
 
 ## Edge cases
 
