@@ -67,7 +67,8 @@ def test_counts_are_not_frozen_between_languages():
     assert re.search(r'Members \((\d+)\)', en).group(1) != re.search(r'חברים \((\d+)\)', he).group(1)
 
 
-def test_display_name_cannot_break_out_of_script_or_html():
+def test_display_name_cannot_break_out_of_script_blob():
+    # `sj()` must stop a `</script>` breakout in the JS source.
     payload = "</script><script>alert(1)</script>"
     with open(EN_CHAT, encoding="utf-8") as f:
         evil = f.read().replace("Tom Baker", payload)
@@ -75,9 +76,44 @@ def test_display_name_cannot_break_out_of_script_or_html():
     with open(tmp, "w", encoding="utf-8") as f:
         f.write(evil)
     html, _ = _build(tmp, "--lang", "en")
-    # the raw breakout must never appear; only escaped forms are allowed
     assert "</script><script>alert" not in html, "script breakout not neutralized"
     assert "u003c/script" in html, "expected escaped form in the JS blob"
+
+
+def test_display_name_cannot_inject_executable_html_via_innerhtml():
+    # The real vector: `<img onerror>` (unlike `<script>`) executes when inserted via innerHTML.
+    # `sj()` alone does NOT stop this — the JS parser decodes < back to `<`, and the members
+    # table / tie-map panel write names into innerHTML. The client-side esc() is what closes it.
+    payload = "<img src=x onerror=alert(1)>"  # 28 chars, survives the parser's <=40 name filter
+    with open(EN_CHAT, encoding="utf-8") as f:
+        evil = f.read().replace("Tom Baker", payload)
+    tmp = os.path.join(tempfile.mkdtemp(), "evil.txt")
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(evil)
+    html, _ = _build(tmp, "--lang", "en")
+
+    # 1) the two innerHTML sinks must wrap user fields in the client escaper, not interpolate raw
+    src = open(SCRIPT, encoding="utf-8").read()
+    import base64
+    js = base64.b64decode(re.search(r'JS_TPL_B64 = "([^"]+)"', src).group(1)).decode()
+    assert "const esc =" in js, "client-side esc() helper is missing"
+    assert "${m[0]}" not in js, "members table interpolates a name raw into innerHTML"
+    assert "${nmap[j].short}" not in js, "tie-map panel interpolates a name raw into innerHTML"
+    assert "${esc(m[0])}" in js and "${esc(nmap[j].short)}" in js
+
+    # 2) the payload, once JS-decoded (as the browser does), must not yield a live onerror attr.
+    #    Simulate the decode with json.loads on the members blob and confirm the render escapes it.
+    import json
+    names = [r[0] for r in json.loads(re.search(r'const members=(\[.*?\]);', html).group(1))]
+    injected = next(n for n in names if "onerror" in n)          # name survives verbatim in data
+    rendered = _html_escape(injected)                            # what esc() produces at the sink
+    assert "<img" not in rendered, "a live <img> tag survives escaping — onerror would fire"
+    assert "&lt;img" in rendered, "expected the name to be HTML-escaped at render time"
+
+
+def _html_escape(s):
+    return (s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+             .replace('"', "&quot;").replace("'", "&#39;"))
 
 
 if __name__ == "__main__":

@@ -70,6 +70,19 @@ Notes captured while building the first full interactive dashboard from a real e
    **Rule: treat every value that originates in the chat as hostile. Escape for the exact context -
    `<` inside `<script>`, `&lt;` inside HTML - never trust `json.dumps` alone in a script tag.**
 
+   The first attempt at this fix was incomplete and worth remembering *why*. Escaping `<` to
+   `<` in the JS **source** (so `</script>` can't break out) is necessary but NOT sufficient:
+   the browser's JS parser decodes `<` back to a real `<` when it builds the string in memory,
+   and the members table (`<td>${m[0]}</td>`) and tie-map panel then write that name into
+   `innerHTML`. A `<script>` inserted via `innerHTML` doesn't run - which is exactly why a test
+   using a `<script>` payload passed while the app stayed vulnerable - but `<img src=x onerror=…>`
+   and `<svg onload=…>` **do** fire. Proven live: a member named `<img src=x onerror=document.title=8>`
+   changed the tab title on load. The real fix is a client-side `esc()` wrapping every user field at
+   the `innerHTML` sink; the server-side `sj()` stays only as defense-in-depth for the source blob.
+   **Rule: escaping has two stages here - once when the data enters the `<script>` source, and
+   again when JS writes it into the DOM. The sink is what actually protects you. And test XSS with
+   an `onerror`/`onload` payload, never `<script>` - the latter is the one payload innerHTML ignores.**
+
 9. **A `str.replace()` that finds nothing fails silently - the worst kind for a templated file.**
    Localization and the count-patching both work by replacing known literals in the base64
    template. If that template is ever re-encoded and a literal shifts by one character, `.replace()`
